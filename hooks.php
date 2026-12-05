@@ -7,13 +7,13 @@ if (file_exists($autoload_path)) { require_once $autoload_path; }
 require_once __DIR__ . '/includes/common.inc';
 require_once __DIR__ . '/includes/events.inc';
 use ksfraser\RelatedTo\DTO\RelatedRecordDto;
-if (!defined('SS_CRM')) {
-    define('SS_CRM', 114 << 8);
+if (!defined('SS_KSF_CRM')) {
+    define('SS_KSF_CRM', 114 << 8);
 }
-if (!defined('SA_CRM_DASHBOARD_VIEW')) {
-    define('SA_CRM_DASHBOARD_VIEW', SS_CRM | 48);
-    define('SA_CRM_DASHBOARD_MANAGE', SS_CRM | 49);
-    define('SA_CRM_DASHBOARD_ADMIN', SS_CRM | 50);
+if (!defined('SA_KSF_CRM_DASHBOARD_VIEW')) {
+    define('SA_KSF_CRM_DASHBOARD_VIEW', SS_KSF_CRM | 48);
+    define('SA_KSF_CRM_DASHBOARD_MANAGE', SS_KSF_CRM | 49);
+    define('SA_KSF_CRM_DASHBOARD_ADMIN', SS_KSF_CRM | 50);
 }
 class hooks_ksf_FA_CRM_Dashboard extends hooks {
     const RESPONDERS = array('RELATED_TO_FIELDS', 'DASHBOARD_RESOLVE', 'DASHBOARD_FIELDS', 'DASHBOARD_LIST');
@@ -22,10 +22,10 @@ class hooks_ksf_FA_CRM_Dashboard extends hooks {
     function install_tabs($app) { }
     function install_options($app) { }
     function install_access() {
-        $security_sections[SS_CRM] = _("CRM Management");
-        $security_areas['SA_CRM_DASHBOARD_VIEW'] = array(SA_CRM_DASHBOARD_VIEW, _("View dashboards"));
-        $security_areas['SA_CRM_DASHBOARD_MANAGE'] = array(SA_CRM_DASHBOARD_MANAGE, _("Manage dashboards"));
-        $security_areas['SA_CRM_DASHBOARD_ADMIN'] = array(SA_CRM_DASHBOARD_ADMIN, _("Administer dashboards"));
+        $security_sections[SS_KSF_CRM] = _("CRM Management");
+        $security_areas['SA_KSF_CRM_DASHBOARD_VIEW'] = array(SA_KSF_CRM_DASHBOARD_VIEW, _("View dashboards"));
+        $security_areas['SA_KSF_CRM_DASHBOARD_MANAGE'] = array(SA_KSF_CRM_DASHBOARD_MANAGE, _("Manage dashboards"));
+        $security_areas['SA_KSF_CRM_DASHBOARD_ADMIN'] = array(SA_KSF_CRM_DASHBOARD_ADMIN, _("Administer dashboards"));
         return array($security_areas, $security_sections);
     }
     function activate_extension($company, $check_only = true) {
@@ -41,10 +41,10 @@ class hooks_ksf_FA_CRM_Dashboard extends hooks {
     }
     public function getModuleConstants(&$data, $opts = null) {
         $data['constants'] = array(
-            'SS_CRM' => SS_CRM,
-            'SA_CRM_DASHBOARD_VIEW' => SA_CRM_DASHBOARD_VIEW,
-            'SA_CRM_DASHBOARD_MANAGE' => SA_CRM_DASHBOARD_MANAGE,
-            'SA_CRM_DASHBOARD_ADMIN' => SA_CRM_DASHBOARD_ADMIN,
+            'SS_KSF_CRM' => SS_KSF_CRM,
+            'SA_KSF_CRM_DASHBOARD_VIEW' => SA_KSF_CRM_DASHBOARD_VIEW,
+            'SA_KSF_CRM_DASHBOARD_MANAGE' => SA_KSF_CRM_DASHBOARD_MANAGE,
+            'SA_KSF_CRM_DASHBOARD_ADMIN' => SA_KSF_CRM_DASHBOARD_ADMIN,
         );
         return true;
     }
