@@ -6,7 +6,7 @@ $path_to_root = '../..';
 
 $frontController = new \Ksfraser\FrontAccounting\CRM\Dashboard\App\DashboardFrontController(
     new \Ksfraser\FrontAccounting\CRM\Dashboard\App\DashboardAppShell(),
-    'SA_DASHBOARD_VIEW',
+    'SA_KSF_CRM_DASHBOARD_VIEW',
     $path_to_root
 );
 
