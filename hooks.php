@@ -7,6 +7,7 @@ if (file_exists($autoload_path)) { require_once $autoload_path; }
 require_once __DIR__ . '/includes/common.inc';
 require_once __DIR__ . '/includes/events.inc';
 use ksfraser\RelatedTo\DTO\RelatedRecordDto;
+use ksfraser\FrontAccounting\Common\Traits\WorkflowHooksTrait;
 if (!defined('SS_KSF_CRM')) {
     define('SS_KSF_CRM', 114 << 8);
 }
@@ -16,7 +17,8 @@ if (!defined('SA_KSF_CRM_DASHBOARD_VIEW')) {
     define('SA_KSF_CRM_DASHBOARD_ADMIN', SS_KSF_CRM | 50);
 }
 class hooks_ksf_FA_CRM_Dashboard extends hooks {
-    const RESPONDERS = array('RELATED_TO_FIELDS', 'DASHBOARD_RESOLVE', 'DASHBOARD_FIELDS', 'DASHBOARD_LIST');
+    use WorkflowHooksTrait;
+    const RESPONDERS = array('RELATED_TO_FIELDS', 'DASHBOARD_RESOLVE', 'DASHBOARD_FIELDS', 'DASHBOARD_LIST', 'authorize', 'dashboard_before_save', 'dashboard_after_save', 'dashboard_before_delete', 'dashboard_after_delete');
     var $module_name = 'ksf_FA_CRM_Dashboard';
     var $version = '1.0.0';
     function install_tabs($app) { }
@@ -34,6 +36,7 @@ class hooks_ksf_FA_CRM_Dashboard extends hooks {
         $this->update_databases($company, array(
             '0_ksf_crm_dashboard_widgets.sql' => array('ksf_crm_dashboard_widgets'),
         ), false);
+        $this->registerWorkflowType('dashboard', 'ksf_fa_crm_dashboard');
         return true;
     }
     private function ensure_composer_dependencies() {
@@ -104,5 +107,136 @@ class hooks_ksf_FA_CRM_Dashboard extends hooks {
         $service = new \Ksfraser\FrontAccounting\CRM\Dashboard\Service\DashboardService();
         $data['result'] = $service->listAll();
         return null;
+    }
+    public function authorize(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'dashboard') {
+            return null;
+        }
+        if (!isset($data['action'])) {
+            return null;
+        }
+        $userId = isset($data['user_id']) ? (int) $data['user_id'] : 0;
+        $action = (string) $data['action'];
+        $resId  = isset($data['resource_id']) ? (int) $data['resource_id'] : null;
+        if ($userId <= 0) {
+            return null;
+        }
+        $this->logRbacCheck($userId, $action, 'dashboard', $resId);
+        if ($action === 'create') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_MANAGE');
+        }
+        if ($resId !== null) {
+            return $this->checkRecordAccess($userId, $action, $resId);
+        }
+        if ($action === 'view' || $action === 'list') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_VIEW');
+        }
+        if ($action === 'edit') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_MANAGE');
+        }
+        if ($action === 'delete') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_ADMIN');
+        }
+        return null;
+    }
+    private function checkRecordAccess(int $userId, string $action, int $recordId) {
+        global $db;
+        if (!$db) {
+            return null;
+        }
+        if ($action === 'delete') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_ADMIN');
+        }
+        $row = db_fetch_assoc(db_query(
+            "SELECT owned_by_person_id FROM " . TB_PREF . "ksf_crm_dashboard_widgets
+             WHERE id = " . (int)$recordId,
+            'Cannot read dashboard widget'
+        ));
+        if (!$row) {
+            if ($action === 'delete') {
+                return $this->userHasArea('SA_KSF_CRM_DASHBOARD_ADMIN');
+            }
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_VIEW');
+        }
+        $ownerPersonId = $row['owned_by_person_id'] ?? null;
+        if ($ownerPersonId && $ownerPersonId === $userId) {
+            if ($action === 'view' || $action === 'edit') {
+                return $this->userHasArea('SA_KSF_CRM_DASHBOARD_VIEW') ||
+                       $this->userHasArea('SA_KSF_CRM_DASHBOARD_MANAGE');
+            }
+        }
+        if ($action === 'view') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_VIEW');
+        }
+        if ($action === 'edit') {
+            return $this->userHasArea('SA_KSF_CRM_DASHBOARD_MANAGE');
+        }
+        return null;
+    }
+    private function userHasArea(string $area): bool {
+        return function_exists('can_access') && can_access($area);
+    }
+    private function logRbacCheck(int $userId, string $action, string $module, ?int $recordId) {
+        $payload = array(
+            'module'   => $this->module_name,
+            'level'    => 'info',
+            'message'  => 'RBAC check: ' . $action . ' on ' . $module . ' for user ' . $userId,
+            'context'  => array(
+                'action'      => $action,
+                'module'      => $module,
+                'record_id'   => $recordId,
+                'user_id'     => $userId,
+            ),
+            'user_id'  => $userId,
+        );
+        if (function_exists('hook_invoke_all')) {
+            hook_invoke_all('ksf_log', $payload);
+        }
+    }
+    public function dashboard_before_save(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'dashboard') {
+            return null;
+        }
+        $payload = $data;
+        $this->fireWorkflowHook('dashboard', 'before_save', $payload);
+        $this->logDashboardAction('dashboard_before_save', $data);
+        return null;
+    }
+    public function dashboard_after_save(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'dashboard') {
+            return null;
+        }
+        $payload = $data;
+        $this->fireWorkflowHook('dashboard', 'after_save', $payload);
+        $this->logDashboardAction('dashboard_after_save', $data);
+        return null;
+    }
+    public function dashboard_before_delete(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'dashboard') {
+            return null;
+        }
+        $this->fireWorkflowHook('dashboard', 'before_delete', $data);
+        $this->logDashboardAction('dashboard_before_delete', $data);
+        return null;
+    }
+    public function dashboard_after_delete(&$data, $opts = null) {
+        if (!isset($data['module']) || $data['module'] !== 'dashboard') {
+            return null;
+        }
+        $this->fireWorkflowHook('dashboard', 'after_delete', $data);
+        $this->logDashboardAction('dashboard_after_delete', $data);
+        return null;
+    }
+    private function logDashboardAction(string $action, array $data) {
+        $payload = array(
+            'module'   => $this->module_name,
+            'level'    => 'info',
+            'message'  => 'Dashboard action: ' . $action,
+            'context'  => $data,
+            'user_id'  => isset($data['user_id']) ? (int) $data['user_id'] : 0,
+        );
+        if (function_exists('hook_invoke_all')) {
+            hook_invoke_all('ksf_log', $payload);
+        }
     }
 }
