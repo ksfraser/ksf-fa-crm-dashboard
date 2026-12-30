@@ -21,6 +21,10 @@ class hooks_ksf_FA_CRM_Dashboard extends hooks {
     const RESPONDERS = array('RELATED_TO_FIELDS', 'DASHBOARD_RESOLVE', 'DASHBOARD_FIELDS', 'DASHBOARD_LIST', 'authorize', 'dashboard_before_save', 'dashboard_after_save', 'dashboard_before_delete', 'dashboard_after_delete');
     var $module_name = 'ksf_FA_CRM_Dashboard';
     var $version = '1.0.0';
+    function __construct() {
+        parent::__construct();
+        $this->registerWorkflowType('dashboard', 'ksf_fa_crm_dashboard');
+    }
     function install_tabs($app) { }
     function install_options($app) { }
     function install_access() {
@@ -36,7 +40,6 @@ class hooks_ksf_FA_CRM_Dashboard extends hooks {
         $this->update_databases($company, array(
             '0_ksf_crm_dashboard_widgets.sql' => array('ksf_crm_dashboard_widgets'),
         ), false);
-        $this->registerWorkflowType('dashboard', 'ksf_fa_crm_dashboard');
         return true;
     }
     private function ensure_composer_dependencies() {
